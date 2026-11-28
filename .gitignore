@@ -1,0 +1,17 @@
+target/
+build/
+dist/
+output/
+artifacts/
+*.iso
+*.wim
+*.esd
+*.vhd
+*.vhdx
+*.msi
+*.exe
+*.log
+.env
+.env.*
+secrets/
+__pycache__/
