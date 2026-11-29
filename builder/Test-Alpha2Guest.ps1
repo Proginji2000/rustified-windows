@@ -1,22 +1,18 @@
 # Read-only Alpha 2 guest audit via PowerShell Direct. No password output.
 [CmdletBinding()]
-param()
+param([System.Management.Automation.PSCredential]$Credential)
 $ErrorActionPreference='Stop'
 $root='C:\RustifiedLab'
 $name='RUSTIFIED-DEV-02'
 $vm=Get-VM -Name $name
 $config=Get-Content -LiteralPath "$root\reports\alpha2-vm-config.json" -Raw | ConvertFrom-Json
 if ([string]$vm.Id -ne $config.VMId -or $vm.State -ne 'Running' -or @(Get-VMNetworkAdapter -VMName $name | Where-Object SwitchName).Count -ne 0) { throw 'STOP: expected running disconnected Alpha 2 VM.' }
-$answer="$root\work\alpha2-20261129-121340-ffba8617\media\Autounattend.xml"
-[xml]$xml=Get-Content -LiteralPath $answer -Raw
-$ns=New-Object System.Xml.XmlNamespaceManager($xml.NameTable)
-$ns.AddNamespace('u','urn:schemas-microsoft-com:unattend')
-$node=$xml.SelectSingleNode('//u:LocalAccount[u:Name="RustLab"]/u:Password/u:Value',$ns)
-if (-not $node -or [string]::IsNullOrWhiteSpace($node.InnerText)) { throw 'STOP: private test credential not found.' }
-$credential=New-Object System.Management.Automation.PSCredential('.\RustLab',(ConvertTo-SecureString $node.InnerText -AsPlainText -Force))
-Remove-Variable xml,node
+if (-not $Credential) {
+    $Credential=Get-Credential -UserName '.\RustLab' -Message 'Current local credentials of disconnected RUSTIFIED-DEV-02'
+}
+if (-not $Credential) { throw 'STOP: credentials not supplied.' }
 $report="$root\reports\alpha2-guest-audit.txt"
-Invoke-Command -VMName $name -Credential $credential -ScriptBlock {
+Invoke-Command -VMName $name -Credential $Credential -ScriptBlock {
     $ErrorActionPreference='Stop'
     $os=Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
     if ($os.EditionID -ne 'ProfessionalWorkstation' -or $os.CurrentBuild -ne '26300' -or -not (Test-Path 'C:\Rustified\ALPHA2-VM-ONLY.txt')) { throw 'STOP: unexpected guest.' }
@@ -48,10 +44,11 @@ Invoke-Command -VMName $name -Credential $credential -ScriptBlock {
         @('HKCU:\Software\Microsoft\InputPersonalization','RestrictImplicitInkCollection',1),
         @('HKCU:\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo','Enabled',0)
     )
-    foreach ($c in $checks) {
+    $privacyResults=foreach ($c in $checks) {
         $v=Get-ItemPropertyValue -LiteralPath $c[0] -Name $c[1] -ErrorAction SilentlyContinue
         [pscustomobject]@{Setting=$c[1];Expected=$c[2];Actual=$v;Status=$(if ($null -ne $v -and $v -eq $c[2]){'PASS'}else{'REVIEW'})}
     }
+    $privacyResults | Format-Table -AutoSize
     '=== RUNTIME ==='
     Get-Item "$env:windir\System32\vcruntime140*.dll" -ErrorAction SilentlyContinue | Select-Object Name,@{N='Version';E={$_.VersionInfo.FileVersion}} | Format-Table
     '=== PAYLOAD ==='
@@ -61,9 +58,11 @@ Invoke-Command -VMName $name -Credential $credential -ScriptBlock {
     foreach ($p in @(Get-Content 'C:\Rustified\batch02\packages.lock.json' -Raw | ConvertFrom-Json)) {
         if ($p.Status -eq 'HASH-VERIFIED-VM-ONLY') { $items += @{File="C:\Rustified\batch02\$($p.Id)\$($p.Asset)";Hash=$p.SHA256;Id=$p.Id} }
     }
-    foreach ($p in $items) {
+    $payloadResults=foreach ($p in $items) {
         $actual=if (Test-Path -LiteralPath $p.File -PathType Leaf) {(Get-FileHash -LiteralPath $p.File -Algorithm SHA256).Hash}else{''}
         [pscustomobject]@{Id=$p.Id;Status=$(if ($actual -eq $p.Hash -and $actual){'PASS'}else{'FAIL'});SHA256=$actual}
     }
+    $payloadResults | Format-Table -AutoSize
+    "Payload verified: $(@($payloadResults | Where-Object Status -eq 'PASS').Count)/10; enumerated: $($items.Count)"
     '=== AUDIT COMPLETE; application runtime and OOBE observation separate ==='
 } | Out-String -Width 240 | Tee-Object -FilePath $report
