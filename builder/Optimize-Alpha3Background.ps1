@@ -1,6 +1,6 @@
 # Alpha 3: reversible background cleanup, isolated guest only.
 [CmdletBinding()]
-param([ValidateSet('Apply','Verify')][string]$Mode='Apply',[System.Management.Automation.PSCredential]$Credential)
+param([ValidateSet('Apply','Resume','Verify')][string]$Mode='Apply',[System.Management.Automation.PSCredential]$Credential)
 $ErrorActionPreference='Stop'
 $root='C:\RustifiedLab'
 $name='RUSTIFIED-DEV-02'
@@ -44,8 +44,9 @@ try {
         $task=Get-ScheduledTask -TaskPath '\' -TaskName 'WinRust-update' -ErrorAction SilentlyContinue
         if ($task -and (@($task.Actions).Count -ne 1 -or $task.Actions[0].Execute.Trim('"') -ine 'C:\Program Files\WinRust\WinRust.exe' -or $task.Actions[0].Arguments -ne 'autoupdate')) { throw 'STOP: updater action differs from observed task.' }
         $backup='C:\Rustified\alpha3-background-rollback.json'
+        $notes=@()
         if ($mode -eq 'Apply') {
-            if (Test-Path -LiteralPath $backup) { throw 'STOP: rollback record already exists; run Verify instead.' }
+            if (Test-Path -LiteralPath $backup) { throw 'STOP: rollback record already exists; use Resume or Verify.' }
             $old=foreach ($p in @($policies)+@($runKeys)) {
                 $exists=$false
                 $value=$null
@@ -61,12 +62,37 @@ try {
                 [pscustomobject]@{Path=$p.Path;Name=$p.Name;Exists=$exists;Value=$value;Kind=$kind}
             }
             [pscustomobject]@{Registry=@($old);UpdateTaskPresent=[bool]$task;UpdateTaskEnabled=($task -and $task.State -ne 'Disabled')} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $backup -Encoding UTF8
-            foreach ($p in $policies) {
-                if (-not (Test-Path -LiteralPath $p.Path)) { New-Item -Path $p.Path -Force | Out-Null }
-                New-ItemProperty -LiteralPath $p.Path -Name $p.Name -PropertyType DWord -Value $p.Value -Force | Out-Null
+        }
+        if ($mode -in @('Apply','Resume')) {
+            if (-not (Test-Path -LiteralPath $backup -PathType Leaf)) { throw 'STOP: original rollback record missing.' }
+            $saved=Get-Content -LiteralPath $backup -Raw | ConvertFrom-Json
+            foreach ($p in @($policies)+@($runKeys)) {
+                $entry=@($saved.Registry | Where-Object { $_.Path -eq $p.Path -and $_.Name -eq $p.Name })
+                if ($entry.Count -ne 1) { throw "STOP: original rollback entry missing or ambiguous: $($p.Name)" }
             }
-            foreach ($p in $runKeys) { Remove-ItemProperty -LiteralPath $p.Path -Name $p.Name -ErrorAction Stop }
-            if ($task -and $task.State -ne 'Disabled') { Disable-ScheduledTask -TaskPath '\' -TaskName 'WinRust-update' | Out-Null }
+            if ($task -and -not $saved.UpdateTaskPresent) { throw 'STOP: updater was not captured in original backup.' }
+            foreach ($p in $policies) {
+                $current=Get-ItemPropertyValue -LiteralPath $p.Path -Name $p.Name -ErrorAction SilentlyContinue
+                if ($null -ne $current -and $current -eq $p.Value) { continue }
+                if ($mode -eq 'Resume' -and $p.Name -eq 'AllowNewsAndInterests') {
+                    $notes+="DEFERRED: $($p.Name); previous access denied. Registry permissions unchanged."
+                    continue
+                }
+                try {
+                    if (-not (Test-Path -LiteralPath $p.Path)) { New-Item -Path $p.Path -Force -ErrorAction Stop | Out-Null }
+                    New-ItemProperty -LiteralPath $p.Path -Name $p.Name -PropertyType DWord -Value $p.Value -Force -ErrorAction Stop | Out-Null
+                } catch {
+                    $notes+="BLOCKED: $($p.Name): $($_.Exception.Message)"
+                }
+            }
+            foreach ($p in $runKeys) {
+                try { Remove-ItemProperty -LiteralPath $p.Path -Name $p.Name -ErrorAction Stop }
+                catch { $notes+="BLOCKED: $($p.Name): $($_.Exception.Message)" }
+            }
+            if ($task -and $task.State -ne 'Disabled') {
+                try { Disable-ScheduledTask -TaskPath '\' -TaskName 'WinRust-update' -ErrorAction Stop | Out-Null }
+                catch { $notes+="BLOCKED: WinRust-update: $($_.Exception.Message)" }
+            }
         }
         $checks=foreach ($p in $policies) {
             $v=Get-ItemPropertyValue -LiteralPath $p.Path -Name $p.Name -ErrorAction SilentlyContinue
@@ -78,7 +104,8 @@ try {
         [pscustomobject]@{
             Mode=$mode
             Policies=@($checks)
-            RemainingRunEntries=@((Get-Item -LiteralPath $run -ErrorAction SilentlyContinue).GetValueNames() | Where-Object {$_ -eq 'OneDrive' -or $_ -like 'MicrosoftEdgeAutoLaunch_*'})
+            Notes=@($notes)
+            RemainingRunEntries=@(if (Test-Path -LiteralPath $run) { (Get-Item -LiteralPath $run).GetValueNames() | Where-Object {$_ -eq 'OneDrive' -or $_ -like 'MicrosoftEdgeAutoLaunch_*'} })
             UpdaterState=if ($task) {[string]$task.State}else{'Absent'}
             Processes=@(Get-Process | Where-Object ProcessName -match '^(explorer|rust-explorer|rs-shell|topbar|reshell|OneDrive|FileCoAuth|msedge|msedgewebview2|WidgetBoard|Widgets|CrossDeviceResume)$' | Select-Object ProcessName,Id,SessionId,@{N='PrivateMiB';E={[math]::Round($_.PrivateMemorySize64/1MB,1)}})
             UsedMiB=[math]::Round(($mem.TotalVisibleMemorySize-$mem.FreePhysicalMemory)/1024,1)
@@ -93,7 +120,12 @@ try {
     $result | Select-Object Mode,RemainingRunEntries,UpdaterState,UsedMiB,DefenderAV,DefenderRealtime,RecoveryRecord | Format-List | Out-Host
     $result.Firewall | Format-Table -AutoSize | Out-Host
     $result | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath "$root\reports\alpha3-background-$Mode-$(Get-Date -Format yyyyMMdd-HHmmss).json" -Encoding UTF8
-    if (@($result.Policies | Where-Object { -not $_.Pass }).Count -gt 0 -or -not $result.DefenderAV -or -not $result.DefenderRealtime -or @($result.Firewall | Where-Object { -not $_.Enabled }).Count -gt 0) { throw 'PARTIAL: policy or security verification failed.' }
-    if ($Mode -eq 'Apply') { Write-Host 'PASS: configured; restart guest normally and verify effective state. No shell startup changes.' }
-    else { Write-Host 'PASS: configured policies and basic security verified; assess remaining processes above.' }
+    $result.Notes | ForEach-Object { Write-Warning $_ }
+    if (-not $result.DefenderAV -or -not $result.DefenderRealtime -or @($result.Firewall).Count -ne 3 -or @($result.Firewall | Where-Object { -not $_.Enabled }).Count -gt 0) { throw 'STOP: basic security verification failed.' }
+    if (@($result.Policies | Where-Object { -not $_.Pass }).Count -gt 0 -or @($result.RemainingRunEntries).Count -gt 0 -or $result.UpdaterState -notin @('Disabled','Absent')) {
+        Write-Host 'PARTIAL: review outstanding policies or startup entries. No registry ACL or shell startup changes.'
+    } else {
+        Write-Host 'PASS: requested registry and startup configuration verified. No shell startup changes.'
+    }
+    if ($Mode -ne 'Verify') { Write-Host 'Restart guest normally once; use Verify to check remaining processes.' }
 } finally { Remove-PSSession $session }
