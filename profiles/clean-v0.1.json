@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "profile": "clean-v0.1",
+  "status": "proposed-not-applied",
+  "baseline": {
+    "sourceIso": "Windows11_Client_x64_fr-fr_26300_9457.iso",
+    "sourceSha256": "AA515279F02FB2B425EFF341F0A1F158D61288C72CCA5F9D87B79B5A23F7F918",
+    "sourceIndex": 10,
+    "edition": "ProfessionalWorkstation",
+    "imageBuild": "26300.9457",
+    "locale": "fr-FR",
+    "exportIndex": 1,
+    "exportSha256": "77FEDDCED5CEDE0268D4C2C515BB4E5F68698F283AE677E4E14636BBA31C3388",
+    "exportBytes": 7603169398,
+    "evidence": "User console 2026-11-29: export, read-only mount, seven inventory queries and discard succeeded. Host edition Professional; deployment license unresolved."
+  },
+  "operations": {
+    "removeProvisionedAppxByExactDisplayName": [
+      "Clipchamp.Clipchamp",
+      "Microsoft.BingNews",
+      "Microsoft.BingWeather",
+      "Microsoft.MicrosoftOfficeHub",
+      "Microsoft.MicrosoftSolitaireCollection",
+      "Microsoft.OutlookForWindows",
+      "Microsoft.PowerAutomateDesktop",
+      "Microsoft.Todos",
+      "Microsoft.Windows.DevHome",
+      "Microsoft.WindowsFeedbackHub",
+      "Microsoft.YourPhone",
+      "MSTeams"
+    ],
+    "allOtherPackages": "preserve",
+    "features": "preserve",
+    "services": "preserve",
+    "drivers": "preserve",
+    "security": "preserve",
+    "onlineServicing": false
+  },
+  "requirements": {
+    "tool": "Microsoft Windows ADK 10.1.26100.9457 (26H2 supported)",
+    "target": "new offline copy only",
+    "onUnexpectedPackageDelta": "discard and stop",
+    "preserveSource": true,
+    "vmQualificationRequired": true
+  }
+}
