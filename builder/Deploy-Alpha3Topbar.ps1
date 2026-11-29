@@ -28,7 +28,7 @@ if ($Mode -eq 'Deploy') {
         if ($names.Count -ne 3 -or @(Compare-Object ($names | Sort-Object) (@('commit.txt','sha256.txt','topbar.exe') | Sort-Object)).Count -ne 0) { throw 'STOP: unexpected ZIP entries.' }
         $dir="$root\packages\topbar-46270213250-$([guid]::NewGuid().ToString('N').Substring(0,8))"
         New-Item -ItemType Directory -Path $dir | Out-Null
-        [IO.Compression.ZipFile]::ExtractToDirectory($archive,$dir)
+        [IO.Compression.ZipFileExtensions]::ExtractToDirectory($archive,$dir)
     } finally { $archive.Dispose() }
     if ((Get-Content -LiteralPath "$dir\commit.txt" -Raw).Trim() -ne $commit) { throw 'STOP: build commit mismatch.' }
     $expected=(Get-Content -LiteralPath "$dir\sha256.txt" -Raw).Trim().ToUpperInvariant()
