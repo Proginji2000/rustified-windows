@@ -15,7 +15,7 @@
 2. `engine_advise` (`from:"claude"`), annoncer le plan.
 3. Écrire le brief dans `main`, puis le handoff :
    `echo "<décisions>" | scripts/ctx-pack.sh <id> <commits|-> <fichiers...>` ; `git add handoff && git commit` ; `scripts/ctx-verify.sh <id>`.
-4. Un workspace par écrivain : `scripts/new-agent-workspace.sh a` (crée projet enregistré `rustified-windows-a`, branche `agent/a`). Après un nouveau commit sur main : `git -C ~/projects/rustified-windows-a merge --ff-only main`.
+4. Un workspace par écrivain : `scripts/new-agent-workspace.sh a` (crée projet enregistré `rw-agent-a`, branche `agent/a`). Après un nouveau commit sur main : `git -C ~/projects/rw-agent-a merge --ff-only main`.
 5. `engine_submit` : **un job par écrivain**, `projectId` = celui de son workspace (chaque job en parallèle ; deux écrivains sur le même projet sont sérialisés). Chaque prompt commence par :
    `Lis handoff/<id>.md puis exécute scripts/ctx-verify.sh <id>. Si le résultat n'est pas "CONTEXT OK", STOP et rapporte. Travaille uniquement dans ce dossier. Ne commite pas, n'utilise ni git push ni GitHub. Termine par des lignes DECISION:/RESULT: et la liste des fichiers modifiés.`
 6. Revue : un job `write:false` sur le projet principal ou un workspace dédié, avec le même préambule de handoff (le relecteur lit les fichiers d'autres workspaces par chemin absolu indiqué dans le brief).
