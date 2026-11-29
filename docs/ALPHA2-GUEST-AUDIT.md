@@ -13,3 +13,7 @@ Evidence: user-provided OOBE screenshots and PowerShell Direct audit, 2026-11-29
 ## Targeted follow-up
 
 User console: all seven additional assets match the host build manifest (7/7 PASS); total payload integrity 10/10 PASS across both runs. The subsequent named Get-VMSnapshot query failed with ObjectNotFound after the checkpoint creation command. Checkpoint existence and recoverability are not confirmed. Use builder/Repair-Alpha2Checkpoint.ps1 to inspect existing checkpoints and, only if absent, perform one normal shutdown and cold checkpoint attempt, with bounded verification and event collection on failure. Do not repeat payload or privacy tests. No shell change authorized by this gate until checkpoint verified.
+
+## Checkpoint confirmed
+
+User console confirms Standard checkpoint ALPHA2-PRE-SHELL, ID 5f4125c3-c814-48fa-96e6-ec9614b6f476, created 2026-11-29 14:01:20 local. VM remains running. Checkpoint existence PASS; restore not exercised. Alpha 3 experimental shell gate open. OOBE automation remains FAIL.
