@@ -55,7 +55,8 @@ Invoke-Command -VMName $name -Credential $Credential -ScriptBlock {
     $manifest=Get-Content 'C:\Rustified\manifest.json' -Raw | ConvertFrom-Json
     $items=@()
     foreach ($p in $manifest.Packages) { $items += @{File=(Join-Path 'C:\Rustified' $p.File);Hash=$p.Hash;Id=$p.Id} }
-    foreach ($p in @(Get-Content 'C:\Rustified\batch02\packages.lock.json' -Raw | ConvertFrom-Json)) {
+    $batch02=Get-Content 'C:\Rustified\batch02\packages.lock.json' -Raw | ConvertFrom-Json
+    foreach ($p in $batch02) {
         if ($p.Status -eq 'HASH-VERIFIED-VM-ONLY') { $items += @{File="C:\Rustified\batch02\$($p.Id)\$($p.Asset)";Hash=$p.SHA256;Id=$p.Id} }
     }
     $payloadResults=foreach ($p in $items) {
