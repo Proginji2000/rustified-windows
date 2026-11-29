@@ -9,3 +9,7 @@ Evidence: user-provided OOBE screenshots and PowerShell Direct audit, 2026-11-29
 - MSVC 14.52.37029.0 present. Three initial asset hashes PASS.
 - Batch02 audit incorrectly treated seven deserialized items as one object under Windows PowerShell 5.1. No demonstrated asset corruption. Fixed in e3380de; targeted check against host manifest and recovery checkpoint in Complete-Alpha2Baseline.ps1 remain NOT-RUN.
 - Current status PARTIAL. Continue shell qualification only after targeted check and checkpoint. Alpha 2.1 must correct OOBE discovery, security questions, privacy screens and test credentials in a single revision; preserve earlier media. No production deployment.
+
+## Targeted follow-up
+
+User console: all seven additional assets match the host build manifest (7/7 PASS); total payload integrity 10/10 PASS across both runs. The subsequent named Get-VMSnapshot query failed with ObjectNotFound after the checkpoint creation command. Checkpoint existence and recoverability are not confirmed. Use builder/Repair-Alpha2Checkpoint.ps1 to inspect existing checkpoints and, only if absent, perform one normal shutdown and cold checkpoint attempt, with bounded verification and event collection on failure. Do not repeat payload or privacy tests. No shell change authorized by this gate until checkpoint verified.
