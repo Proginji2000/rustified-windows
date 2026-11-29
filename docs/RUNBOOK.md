@@ -21,7 +21,7 @@
 6. Revue : un job `write:false` sur le projet principal ou un workspace dédié, avec le même préambule de handoff (le relecteur lit les fichiers d'autres workspaces par chemin absolu indiqué dans le brief).
 7. `engine_wait` (60–120 s, `since`=signature) ; `engine_evidence` pour les rapports.
 8. Coordinateur : relit le diff de chaque workspace, `git -C <ws> add -A && git -C <ws> commit` (auteur coordinateur), puis merge `--no-ff` dans `main` du projet principal. Rollback : `git revert -m 1 <merge>`.
-9. Build Windows : `git archive --format=zip -o /tmp/<n>.zip main` ; `scripts/rw-win-run.sh scripts/win-build.ps1 /tmp/<n>.zip` n'exécute pas avec arguments : utiliser `ssh pc-principal 'powershell -NoProfile -File C:\P21Workspace\<script> -Name <n>'` après copie (voir scripts/rw-win-run.sh). Linux : `ssh pc-principal 'wsl.exe -d p21-ubuntu --cd ~ -- bash -lc "export PATH=$HOME/.cargo/bin:$PATH; …"' </dev/null`.
+9. Build Windows : `git archive --format=zip -o /tmp/<n>.zip main` puis `RW_ARGS="-Name <n>" scripts/rw-win-run.sh scripts/win-build.ps1 /tmp/<n>.zip` (zip posé dans C:\P21Workspace, supprimé après build ; `<n>` = nom sans extension). Linux : `ssh pc-principal 'wsl.exe -d p21-ubuntu --cd ~ -- bash -lc "export PATH=$HOME/.cargo/bin:$PATH; …"' </dev/null`.
 10. Ne pas publier : pas de push tant que le dépôt n'est pas enregistré (docs/BROKER_REGISTRATION.md).
 
 ## Première mission suggérée (M1, bootstrap, sans secret)
