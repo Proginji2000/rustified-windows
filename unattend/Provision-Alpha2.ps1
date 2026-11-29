@@ -16,6 +16,7 @@ function Dword($key,$name,$value) {
 }
 try {
     Log 'START'
+    Dword 'HKLM\SOFTWARE\Policies\Microsoft\Windows\System' 'NoLocalPasswordResetQuestions' 1
     Dword 'HKLM\SOFTWARE\Policies\Microsoft\Windows\LocationAndSensors' 'DisableLocation' 1
     Dword 'HKLM\SOFTWARE\Policies\Microsoft\FindMyDevice' 'AllowFindMyDevice' 0
     Dword 'HKLM\SOFTWARE\Policies\Microsoft\Windows\DataCollection' 'AllowTelemetry' 1
