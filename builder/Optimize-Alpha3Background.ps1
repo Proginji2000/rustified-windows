@@ -27,7 +27,6 @@ try {
             @{Path='HKLM:\SOFTWARE\Policies\Microsoft\Edge';Name='StartupBoostEnabled';Value=0},
             @{Path='HKLM:\SOFTWARE\Policies\Microsoft\Edge';Name='BackgroundModeEnabled';Value=0},
             @{Path='HKLM:\SOFTWARE\Policies\Microsoft\Windows\OneDrive';Name='DisableFileSyncNGSC';Value=1},
-            @{Path='HKLM:\SOFTWARE\Policies\Microsoft\Dsh';Name='AllowNewsAndInterests';Value=0},
             @{Path='HKLM:\SOFTWARE\Policies\Microsoft\Windows\System';Name='EnableCdp';Value=0}
         )
         $run='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
@@ -44,7 +43,15 @@ try {
         $task=Get-ScheduledTask -TaskPath '\' -TaskName 'WinRust-update' -ErrorAction SilentlyContinue
         if ($task -and (@($task.Actions).Count -ne 1 -or $task.Actions[0].Execute.Trim('"') -ine 'C:\Program Files\WinRust\WinRust.exe' -or $task.Actions[0].Arguments -ne 'autoupdate')) { throw 'STOP: updater action differs from observed task.' }
         $backup='C:\Rustified\alpha3-background-rollback.json'
-        $notes=@()
+        function Read-PolicyValue {
+            param([string]$Path,[string]$Name)
+            if (Test-Path -LiteralPath $Path) {
+                $key=Get-Item -LiteralPath $Path -ErrorAction Stop
+                return $key.GetValue($Name,$null)
+            }
+            return $null
+        }
+        $notes=@('DEFERRED: Widgets excluded from this batch; no access to Dsh policy key.')
         if ($mode -eq 'Apply') {
             if (Test-Path -LiteralPath $backup) { throw 'STOP: rollback record already exists; use Resume or Verify.' }
             $old=foreach ($p in @($policies)+@($runKeys)) {
@@ -72,12 +79,8 @@ try {
             }
             if ($task -and -not $saved.UpdateTaskPresent) { throw 'STOP: updater was not captured in original backup.' }
             foreach ($p in $policies) {
-                $current=Get-ItemPropertyValue -LiteralPath $p.Path -Name $p.Name -ErrorAction SilentlyContinue
+                $current=Read-PolicyValue -Path $p.Path -Name $p.Name
                 if ($null -ne $current -and $current -eq $p.Value) { continue }
-                if ($mode -eq 'Resume' -and $p.Name -eq 'AllowNewsAndInterests') {
-                    $notes+="DEFERRED: $($p.Name); previous access denied. Registry permissions unchanged."
-                    continue
-                }
                 try {
                     if (-not (Test-Path -LiteralPath $p.Path)) { New-Item -Path $p.Path -Force -ErrorAction Stop | Out-Null }
                     New-ItemProperty -LiteralPath $p.Path -Name $p.Name -PropertyType DWord -Value $p.Value -Force -ErrorAction Stop | Out-Null
@@ -95,7 +98,7 @@ try {
             }
         }
         $checks=foreach ($p in $policies) {
-            $v=Get-ItemPropertyValue -LiteralPath $p.Path -Name $p.Name -ErrorAction SilentlyContinue
+            $v=Read-PolicyValue -Path $p.Path -Name $p.Name
             [pscustomobject]@{Name=$p.Name;Expected=$p.Value;Actual=$v;Pass=($null -ne $v -and $v -eq $p.Value)}
         }
         $mp=Get-MpComputerStatus
