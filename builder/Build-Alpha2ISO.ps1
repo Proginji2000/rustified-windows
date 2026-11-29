@@ -126,6 +126,7 @@ try {
             $url="https://github.com/$($c.Repo)/releases/download/$($release.tag_name)/$($a.name)"
             if ($a.browser_download_url -ine $url) { throw 'Unexpected asset URL.' }
             $r.SHA256=$a.digest.Substring(7).ToUpperInvariant()
+            $tmp=Join-Path $scratch ($c.Id + "-" + $a.name)
             Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $tmp -TimeoutSec 300
             Assert-Hash $tmp $r.SHA256
             if ((Get-Item -LiteralPath $tmp).Length -ne [long]$a.size) { throw 'Asset length mismatch.' }
