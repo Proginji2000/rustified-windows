@@ -9,6 +9,12 @@ Status: REQUIRED; not implemented or VM-tested. User direction 2026-11-29. All p
 - Preserve user control of camera/microphone and legitimate peripheral access; optional privacy choices can be explicitly re-enabled later where supported.
 - Preserve Defender, SmartScreen, Firewall, Windows Update, Secure Boot, TPM, UAC, WinRE and activation. No blanket network blocks or security weakening.
 
+## Private disposable VM profile (Alpha 2.1 onward)
+
+- User-requested simple test credential: local RustLab administrator, password `admin`, only for disposable Hyper-V guests with disconnected network and no personal data. Generate the answer file locally; do not use this credential on physical installations or network-connected guests. Do not weaken host account policy. If password policy rejects it, stop and report.
+- Disable local password reset security questions before account creation. No autologon by default. Production profile must use a separately supplied secure credential.
+- Alpha 2 observed: OOBE network bypass worked via BypassNRO after reboot; manual SYSTEM provisioning completed with MSVC exit 0, but privacy screens still appeared. Automatic setup remains unqualified. Correct all OOBE failures in one revision and retain the existing ISO and guest.
+
 ## Implementation and acceptance
 
 Use documented unattended setup settings (oobeSystem, HideWirelessSetupInOOBE, HideOnlineAccountScreens, local account provisioning as appropriate), supported privacy policy and per-user defaults. Validate against target edition. Hiding OOBE screens is not proof of effective privacy settings. If using ProtectYourPC=3, explicitly verify web protection remains enabled. Fresh disconnected VM must reach desktop without commands at OOBE; verify settings after first login and reboot, including a second user where relevant. Record unsupported settings and effective state. Preserve Alpha 1 ISO and WIM; create distinct Alpha 2 artifacts. No production deployment until security and compatibility gates pass.
