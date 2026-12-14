@@ -25,4 +25,4 @@ A Rust-first modernization of Windows 11.
 
 ## Status
 
-Early development - v0.1.0-dev.
+Early development — `v0.1.0-dev`. The objectives above describe planned capabilities. Validate changes in a disposable VM before applying them to a workstation. Record the Windows build, test results and rollback steps with each change.
